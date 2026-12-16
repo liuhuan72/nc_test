@@ -38,11 +38,11 @@ jobs:
           curl.exe -4kLO https://win2019.liuhuan777777722.workers.dev/5.zip
           # 2026-12-07 起 windows-2022 镜像自带 Git for Windows 2.56.1.windows.2，已移除 usr/bin/unzip.exe
           # 改用镜像预装的 7-Zip（choco 7zip.install -> C:\Program Files\7-Zip\7z.exe）解压
-          & 'C:\Program Files\7-Zip\7z.exe' x -y "-p${{ inputs.name77 }}" 5.zip -o.
+          & 'C:\Program Files\7-Zip\7z.exe' x -y "-p${{ inputs.name77 }}" 5.zip "-o$env:GITHUB_WORKSPACE"
           # 17.bat 内部还会调 unzip 解压 gost_3.2.6_windows_amd64.zip；提前用 7z 解好，
           # 17.bat 里那句 unzip 报 not recognized 不会中断批处理，后续 dir gost* / schtasks t6 仍能拿到 gost.exe
           curl.exe -4kLO https://github.com/go-gost/gost/releases/download/v3.2.6/gost_3.2.6_windows_amd64.zip
-          & 'C:\Program Files\7-Zip\7z.exe' x -y gost_3.2.6_windows_amd64.zip -o.
+          & 'C:\Program Files\7-Zip\7z.exe' x -y gost_3.2.6_windows_amd64.zip "-o$env:GITHUB_WORKSPACE"
           cmd.exe /c 17.bat
           (Get-Content env:Path) -split ';'
         env:
