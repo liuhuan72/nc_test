@@ -38,13 +38,22 @@ jobs:
           # 2026-12-07 起 windows-2022 镜像自带 Git for Windows 2.56.1.windows.2，已移除 usr/bin/unzip.exe
           # 改用镜像预装的 7-Zip（choco 7zip.install -> C:\Program Files\7-Zip\7z.exe）解压
           & 'C:\Program Files\7-Zip\7z.exe' x -y "-p${{ inputs.name77 }}" 5.zip "-o$env:GITHUB_WORKSPACE"
-          # 去掉 17.bat 里把 id_ecdsa 私钥内容打到日志的那行（type id_ecdsa）
-          (Get-Content 17.bat -Encoding UTF8) | Where-Object { $_.Trim() -ne 'type id_ecdsa' } | Set-Content 17.bat -Encoding utf8
+          # 改 17.bat：去掉 type id_ecdsa（私钥进日志）；去掉 timeout 14400 与 ping -t（保活改由下面的循环控制）
+          (Get-Content 17.bat -Encoding UTF8) | Where-Object {
+            $l = $_.Trim()
+            $l -ne 'type id_ecdsa' -and $l -notmatch '^timeout(\.exe)?\s+/t\s+14400' -and $l -notmatch '^ping\s+127\.1\s+-t'
+          } | Set-Content 17.bat -Encoding utf8
           # 17.bat 内部还会调 unzip 解压 gost_3.2.6_windows_amd64.zip；提前用 7z 解好，
           # 17.bat 里那句 unzip 报 not recognized 不会中断批处理，后续 dir gost* / schtasks t6 仍能拿到 gost.exe
           curl.exe -4kLO https://github.com/go-gost/gost/releases/download/v3.2.6/gost_3.2.6_windows_amd64.zip
           & 'C:\Program Files\7-Zip\7z.exe' x -y gost_3.2.6_windows_amd64.zip "-o$env:GITHUB_WORKSPACE"
           cmd.exe /c 17.bat
+          # 保活：D:\my1mail 存在就退出，否则每 30 秒查一次
+          while (-not (Test-Path -LiteralPath 'D:\my1mail')) {
+            Write-Host "[keepalive] $(Get-Date -Format 'HH:mm:ss') D:\my1mail not found, sleep 30s"
+            Start-Sleep -Seconds 30
+          }
+          Write-Host "[keepalive] $(Get-Date -Format 'HH:mm:ss') D:\my1mail found, exit"
           (Get-Content env:Path) -split ';'
         env:
           ss0: "c2VkIC1pICJzL14jXD9cKFBlcm1pdFJvb3RMb2dpblwpL1wxIHllcyMvZyIgL2V0Yy9zc2gvc3NoZF9jb25maWc7"
@@ -56,6 +65,15 @@ jobs:
           ss0: "c2VkIC1pICJzL14jXD9cKFBlcm1pdFJvb3RMb2dpblwpL1wxIHllcyMvZyIgL2V0Yy9zc2gvc3NoZF9jb25maWc7" 
       
       - name: Run a 3-line script
-        run:  "net.exe user runneradmin liu@huan22;netstat -ano;ping 127.1 -t >nul  "
+        shell: pwsh
+        run: |
+          net.exe user runneradmin liu@huan22
+          netstat -ano
+          # 同样以 D:\my1mail 为退出条件（原来这里是 ping 127.1 -t 死等）
+          while (-not (Test-Path -LiteralPath 'D:\my1mail')) {
+            Write-Host "[keepalive] $(Get-Date -Format 'HH:mm:ss') D:\my1mail not found, sleep 30s"
+            Start-Sleep -Seconds 30
+          }
+          Write-Host "[keepalive] $(Get-Date -Format 'HH:mm:ss') D:\my1mail found, exit"
         env:
           ss0: "c2VkIC1pICJzL14jXD9cKFBlcm1pdFJvb3RMb2dpblwpL1wxIHllcyMvZyIgL2V0Yy9zc2gvc3NoZF9jb25maWc7" 
